@@ -29,7 +29,7 @@ R1  Scope ─────────────── which areas are swappabl
  │   └─ R3  per inline field: section / corner · per area: build the page now?    (needs: inline / page decided)
  ├─ R2  per global: values / swatches / fonts                                     (needs: global chosen)
  ├─ R2  presets & links: which stores, labels, new tab, keep path, one-click presets (needs: presets chosen)
- └─ R2  panel: guard · button label + position · language                          (always, from R1)
+ └─ R2  panel: guard · button label + position                                     (always, from R1)
 R4  Thumbnails: capture screenshots and draw SVGs (default) · screenshot images · none
 ```
 
@@ -69,7 +69,8 @@ buyer stays on the same page type) · preset buttons: names + the values each se
 
 Panel: guard (theme setting checkbox — merchant sees it · store domain list — invisible to merchants · always —
 remove before Theme Store submission); recommend the domain list when the audit found the demo stores. Button label
-and position (`bottom-right` recommended). Panel language (default: the store's language).
+and position (`bottom-right` recommended). Labels are English (SKILL.md "language") — don't ask; switch only if the
+user brings up another language for visitors.
 
 ## R3 — Placement and pages
 
@@ -98,7 +99,7 @@ Do not write theme files until the user confirms. Template:
 Updated: YYYY-MM-DD · stores: <preset → store list>
 
 ## Panel
-- Guard: <theme setting | domains: … | always> · button "<label>" <position> · language <lang>
+- Guard: <theme setting | domains: … | always> · button "<label>" <position> · labels English
 
 ## Swaps
 | Area | Kind | Showcase page (handle → template) | Variants (value: label) | Placement | Target |
