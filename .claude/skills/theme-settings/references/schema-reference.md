@@ -206,15 +206,22 @@ dimmed with a spinner on the first uncached load).
   also saves).
 - Author editor: append `?xo-theme-settings-edit` (or attribute `xo-editor`) → a "Schema" tab to edit, validate
   and preview JSON; "copy JSON" to paste back into the snippet.
-- Panel styling: CSS variables on `xo-theme-settings`: `--xo-ts-accent`, `--xo-ts-accent-fg`, `--xo-ts-bg`,
-  `--xo-ts-fg`, `--xo-ts-muted`, `--xo-ts-line`, `--xo-ts-radius`, `--xo-ts-width`, `--xo-ts-font`, `--xo-ts-z`,
-  `--xo-ts-backdrop` (inline popovers live inside the element, so they use these too). Class hooks `xo-ts-fab`,
-  `xo-ts__drawer`, `xo-ts__group-btn`, `xo-ts__opt`, `xo-ts-pop`…; write `.xo-ts.xo-ts .xo-ts__…` to beat the
-  panel's reset.
+- Panel styling: CSS variables on `xo-theme-settings`: `--xo-ts-accent` (default `#14bcaf`: Apply button, selected
+  options, switches, slider, focus ring, the floating button), `--xo-ts-accent-fg` (default `#fff`), `--xo-ts-bg`,
+  `--xo-ts-fg`, `--xo-ts-muted`, `--xo-ts-line`, `--xo-ts-surface` (the light gray behind the group cards),
+  `--xo-ts-radius` (drawer corners, default 20px), `--xo-ts-width` (default 348px; the drawer floats 12px from the
+  viewport edges, full screen ≤ 640px), `--xo-ts-font`, `--xo-ts-z`, `--xo-ts-backdrop` (inline popovers live inside
+  the element, so they use these too). Hover colours are derived from the accent (`color-mix`), so changing the
+  accent re-tints everything. Class hooks `xo-ts-fab`, `xo-ts__drawer`, `xo-ts__group`, `xo-ts__group-btn`,
+  `xo-ts__opt`, `xo-ts-pop`…; write `.xo-ts.xo-ts .xo-ts__…` to beat the panel's reset.
+- Floating button: accent background with a 5px border of the same colour at 50% (`color-mix`), radius
+  `--xo-ts-fab-radius` (default 13px); it fades out while the drawer is open (the drawer has its own close button)
+  and comes back on close. Its critical CSS lives in `assets/static-button.liquid` — keep it in sync with the
+  component, and keep the hide rule's selector more specific than the static `all:unset` rule.
 - Inline button styling: the button lives **inside the section**, not inside `xo-theme-settings`, so set its
   variables on `:root` / `body` / the section: `--xo-ts-inline-bg`, `-fg`, `-radius`, `-padding`, `-font-size`,
   `-shadow`, `-offset` (distance from the section edge, default 10px), `-z` (default 100). Unset bg / fg fall back to
-  `--xo-ts-accent` / `--xo-ts-accent-fg`. One field only: `.xo-ts-inline[data-xo-ts-inline="<id>"]`.
+  `--xo-ts-accent` / `--xo-ts-accent-fg`; the button has a 3px border of its own colour at 50% and radius 10px. One field only: `.xo-ts-inline[data-xo-ts-inline="<id>"]`.
 
 ## 8. Gotchas
 
