@@ -27,7 +27,9 @@ render with their **saved settings**. Fields with `inline` leave the drawer and 
 
 Chat in the user's language; write code, schema labels the user didn't dictate, comments and file contents in
 English (project convention). Visible panel labels follow whatever language the user wants their visitors to see —
-ask if unclear (default: the store's main language).
+ask if unclear (default: the store's main language). The component's built-in texts are English (button
+"Customize", title "Customize the theme", Reset / Apply, empty-state note, aria-labels, schema errors); for
+another language set `title`, `button.label`, `footer.*`, group titles and field labels in the schema.
 
 ## When to use / not
 

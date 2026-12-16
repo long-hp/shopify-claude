@@ -213,7 +213,7 @@ const ICON =
 const CLOSE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
 /** Cần xo-webcomponents ( xo-modal ): không có thì báo rõ, không im lặng */
-const MISSING = `[${TAG}] Cần xo-modal của xo-webcomponents ( @xo/webcomponents ) nhưng chưa được định nghĩa: nút Tuỳ biến không mở được drawer. Nạp xo-webcomponents.js ( và CSS của nó ) cùng xo-critical.js.`;
+const MISSING = `[${TAG}] xo-modal from xo-webcomponents (@xo/webcomponents) is not defined, so the Customize button cannot open the drawer. Load xo-webcomponents.js (and its CSS) together with xo-critical.js.`;
 
 interface ModalApi {
   open(name: string): void;
@@ -264,20 +264,20 @@ function syntaxMsg(text: string, e: unknown) {
   const msg = String((e as Error)?.message || e);
   const lc = /line (\d+) column (\d+)/i.exec(msg);
   const pos = /position (\d+)/i.exec(msg);
-  if (lc) return `Lỗi cú pháp ở dòng ${lc[1]}, cột ${lc[2]} ( ${msg} )`;
-  if (!pos) return `Lỗi cú pháp ( ${msg} )`;
+  if (lc) return `Syntax error at line ${lc[1]}, column ${lc[2]} (${msg})`;
+  if (!pos) return `Syntax error (${msg})`;
   const before = text.slice(0, +pos[1]).split('\n');
-  return `Lỗi cú pháp ở dòng ${before.length}, cột ${before[before.length - 1].length + 1} ( ${msg} )`;
+  return `Syntax error at line ${before.length}, column ${before[before.length - 1].length + 1} (${msg})`;
 }
 
 /** Chuỗi → object. objectParse ( an toàn, nhận JSON lỏng ); lỗi thì JSON.parse để lấy vị trí lỗi */
 function parseText(text: string): { data?: Dict; error?: string } {
-  if (!text || !text.trim()) return { error: 'Chưa có schema ( attribute xo-schema trống )' };
+  if (!text || !text.trim()) return { error: 'No schema (the xo-schema attribute is empty)' };
   const data = objectParse<Dict>(text);
   if (isObj(data) && Object.keys(data).length) return { data };
   try {
     const json = JSON.parse(text);
-    return isObj(json) ? { data: json } : { error: 'Schema phải là một object { … }' };
+    return isObj(json) ? { data: json } : { error: 'The schema must be an object { … }' };
   } catch (e) {
     return { error: syntaxMsg(text, e) };
   }
@@ -345,7 +345,7 @@ function validate(data: Dict): Checked {
   const errors: string[] = [];
   const warnings: string[] = [];
   if (!Array.isArray(data.groups)) {
-    errors.push('Thiếu "groups": cần một mảng, ví dụ { "groups": [ { "title": "Màu", "fields": [ … ] } ] }');
+    errors.push('Missing "groups": expected an array, e.g. { "groups": [ { "title": "Colors", "fields": [ … ] } ] }');
     return { schema: null, errors, warnings };
   }
   const ids = new Set<string>();
@@ -355,48 +355,48 @@ function validate(data: Dict): Checked {
   const field = (raw: unknown, at: string): Field | null => {
     const f = raw as Dict;
     const bad = (m: string) => {
-      warnings.push(`${at}${isObj(f) && f.id != null ? ` ( "${f.id}" )` : ''}: ${m} → bỏ qua`);
+      warnings.push(`${at}${isObj(f) && f.id != null ? ` ( "${f.id}" )` : ''}: ${m} → skipped`);
       return null;
     };
-    if (!isObj(f)) return bad('field phải là object');
-    if (!TYPES.includes(f.type)) return bad(`"type" không hỗ trợ: ${JSON.stringify(f.type)} ( có: ${TYPES.join(', ')} )`);
+    if (!isObj(f)) return bad('a field must be an object');
+    if (!TYPES.includes(f.type)) return bad(`unsupported "type": ${JSON.stringify(f.type)} (supported: ${TYPES.join(', ')})`);
     const { type } = f;
     let id = typeof f.id === 'string' || typeof f.id === 'number' ? String(f.id) : '';
-    if (VALUED.includes(type) && !id) return bad('thiếu "id"');
+    if (VALUED.includes(type) && !id) return bad('missing "id"');
     if (!id) id = `__${type}${auto++}`;
-    if (ids.has(id)) return bad(`"id" bị trùng`);
+    if (ids.has(id)) return bad(`duplicate "id"`);
     if ((type === 'section-swap' || type === 'visibility') && !(f.target != null && (typeof f.target === 'string' || isObj(f.target)))) {
-      return bad('thiếu "target" ( { "match" | "selector" | "index" } )');
+      return bad('missing "target" ({ "match" | "selector" | "index" })');
     }
-    if ((type === 'color' || type === 'range') && !/^--\S+$/.test(f.var)) return bad('"var" phải là biến CSS, ví dụ "--color-primary"');
-    if (type === 'toggle' && !f.attr && !f.class) return bad('cần "attr" hoặc "class"');
-    if (type === 'select' && !f.attr && !('class' in f) && !f.var) return bad('cần "attr", "class" hoặc "var"');
-    if (typeof f.attr === 'string' && /^on/i.test(f.attr)) return bad('không cho đặt attribute on…');
+    if ((type === 'color' || type === 'range') && !/^--\S+$/.test(f.var)) return bad('"var" must be a CSS custom property, e.g. "--color-primary"');
+    if (type === 'toggle' && !f.attr && !f.class) return bad('needs "attr" or "class"');
+    if (type === 'select' && !f.attr && !('class' in f) && !f.var) return bad('needs "attr", "class" or "var"');
+    if (typeof f.attr === 'string' && /^on/i.test(f.attr)) return bad('on… attributes are not allowed');
     const swap = type === 'section-swap';
-    if (swap && !(typeof f.page === 'string' && /^\/(?!\/)/.test(f.page))) return bad('thiếu "page": đường dẫn trang showcase bắt đầu bằng "/", ví dụ "/pages/hero-showcase"');
+    if (swap && !(typeof f.page === 'string' && /^\/(?!\/)/.test(f.page))) return bad('missing "page": the showcase page path, starting with "/", e.g. "/pages/hero-showcase"');
 
     let options: Opt[] = [];
     if (['section-swap', 'select', 'preset', 'link'].includes(type)) {
       const list = Array.isArray(f.options) ? f.options : type === 'preset' && isObj(f.values) ? [{ label: f.label, image: f.image, values: f.values }] : swap ? [] : null;
-      if (!list || (!list.length && !swap)) return bad('thiếu "options" ( mảng )');
+      if (!list || (!list.length && !swap)) return bad('missing "options" (array)');
       list.forEach((o: unknown, i: number) => {
         const oat = `${at}.options[${i}]`;
-        if (!isObj(o)) return warnings.push(`${oat}: phải là object → bỏ qua`);
+        if (!isObj(o)) return warnings.push(`${oat}: must be an object → skipped`);
         const opt = { ...o, value: String(o.value ?? i) } as Opt;
         delete opt.html;
-        if (type === 'link' && !safeUrl(o.url)) return warnings.push(`${oat}: url không hợp lệ ( chỉ http / https ): ${JSON.stringify(o.url)} → bỏ qua`);
-        if (type === 'preset' && !isObj(o.values)) return warnings.push(`${oat}: thiếu "values" → bỏ qua`);
+        if (type === 'link' && !safeUrl(o.url)) return warnings.push(`${oat}: invalid url (http / https only): ${JSON.stringify(o.url)} → skipped`);
+        if (type === 'preset' && !isObj(o.values)) return warnings.push(`${oat}: missing "values" → skipped`);
         // Ảnh: http / https hoặc data:image ( ảnh nhỏ nhúng thẳng )
         if (opt.image && !(safeUrl(opt.image) || /^data:image\//.test(opt.image))) delete opt.image;
         return options.push(opt);
       });
-      if (!options.length && !swap) return bad('không còn lựa chọn hợp lệ');
+      if (!options.length && !swap) return bad('no valid options left');
     }
     const out = { ...f, id, options } as Field;
     // section-swap: lúc đầu chỉ có "Mặc định" ( giữ section gốc ), các bản thay tới khi tải xong trang showcase
     if (swap) {
       out.want = options.filter((o) => o.value !== DEFAULT);
-      out.options = [options.find((o) => o.value === DEFAULT) || { label: 'Mặc định', value: DEFAULT }];
+      out.options = [options.find((o) => o.value === DEFAULT) || { label: 'Default', value: DEFAULT }];
       delete out.loaded;
     }
     delete out.inline;
@@ -412,9 +412,9 @@ function validate(data: Dict): Checked {
         const t: Target = { match: str(raw.match)?.replace(/^#/, ''), selector: str(raw.selector), index: Number.isInteger(raw.index) && raw.index >= 0 ? raw.index : undefined };
         if (t.match || t.selector || t.index !== undefined) section = t;
       }
-      if (raw != null && !section) warnings.push(`${at} ( "${id}" ): inline.section không hợp lệ ( chuỗi, số index hoặc { match | selector | index } ) → dùng section đích`);
+      if (raw != null && !section) warnings.push(`${at} ( "${id}" ): invalid inline.section (a string, an index number or { match | selector | index }) → using the target section`);
       const onSection = swap || type === 'visibility' || isObj(f.target);
-      if (!section && !onSection) warnings.push(`${at} ( "${id}" ): inline cần "section" ( target không phải section ) → hiện ở drawer`);
+      if (!section && !onSection) warnings.push(`${at} ( "${id}" ): inline needs "section" (the target is not a section) → shown in the drawer`);
       else {
         out.inline = { section, position: CORNERS.includes(cfg.position) ? cfg.position : 'top-right', label: str(cfg.label), button: str(cfg.button) };
       }
@@ -432,7 +432,7 @@ function validate(data: Dict): Checked {
   const groups = (data.groups as unknown[])
     .map((g, gi) => {
       if (!isObj(g) || !Array.isArray(g.fields)) {
-        warnings.push(`groups[${gi}]: thiếu "fields" ( mảng ) → bỏ qua`);
+        warnings.push(`groups[${gi}]: missing "fields" (array) → skipped`);
         return null;
       }
       return { ...g, fields: g.fields.map((f: unknown, fi: number) => field(f, `groups[${gi}].fields[${fi}]`)).filter(Boolean) } as Group;
@@ -440,9 +440,9 @@ function validate(data: Dict): Checked {
     .filter(Boolean) as Group[];
 
   presets.forEach(([at, p]) =>
-    p.options.forEach((o) => Object.keys(o.values || {}).forEach((k) => !ids.has(k) && warnings.push(`${at}: values.${k} không khớp field nào`))),
+    p.options.forEach((o) => Object.keys(o.values || {}).forEach((k) => !ids.has(k) && warnings.push(`${at}: values.${k} matches no field`))),
   );
-  if (!groups.some((g) => g.fields.length)) warnings.push('Schema chưa có field hợp lệ nào');
+  if (!groups.some((g) => g.fields.length)) warnings.push('The schema has no valid field yet');
   return { schema: { ...data, groups } as Schema, errors, warnings };
 }
 
@@ -829,7 +829,7 @@ export class ThemeSettings extends XoComponent<Props> {
         ok = await this.swap(f, v as string);
       } catch (error) {
         if (!this.ac.signal.aborted) {
-          this.errs.set(id, `Không tải được mẫu này ( ${(error as Error).message} ). Đang giữ section cũ.`);
+          this.errs.set(id, `Could not load this variant (${(error as Error).message}). Keeping the current section.`);
           console.warn(`[${TAG}] section-swap "${id}":`, error);
         }
       }
@@ -897,7 +897,7 @@ export class ThemeSettings extends XoComponent<Props> {
     this.errs.clear();
     this.defaults = {};
     if (this.problem) {
-      console.error(`[${TAG}] Schema không hợp lệ: ${this.problem}. Kiểm tra attribute xo-schema ( JSON ); trong Liquid nhớ thêm | escape: xo-schema="{{ settings.theme_settings_schema | escape }}".`);
+      console.error(`[${TAG}] Invalid schema: ${this.problem}. Check the xo-schema attribute (JSON); in Liquid add | escape: xo-schema="{{ settings.theme_settings_schema | escape }}".`);
     }
     res.warnings.forEach((w) => console.warn(`[${TAG}] ${w}`));
     const raw: Dict = first ? objectParse<Dict>(storage.getItem(this.key()) || '{}') : this.values;
@@ -1192,7 +1192,7 @@ export class ThemeSettings extends XoComponent<Props> {
     if (p) return p;
     const url = new URL(path, location.href);
     // Chỉ tải cùng origin ( HTML của chính store, tin như theme editor )
-    if (url.origin !== location.origin) return Promise.reject(new Error('chỉ tải trang cùng origin'));
+    if (url.origin !== location.origin) return Promise.reject(new Error('only same-origin pages can be loaded'));
     url.hash = '';
     p = fetch(url.href, { credentials: 'same-origin', signal: this.ac.signal })
       .then((res) => {
@@ -1216,7 +1216,7 @@ export class ThemeSettings extends XoComponent<Props> {
       ? Promise.resolve(hit)
       : this.page(f.page!).then((doc) => {
           const list = extract(doc, f);
-          if (!list.length) throw new Error(`trang ${f.page} không có mẫu nào ( mốc ${MARK} )`);
+          if (!list.length) throw new Error(`page ${f.page} has no variants (marker ${MARK})`);
           try {
             if ((this.schema?.cache ?? 600) > 0) sessionStorage.setItem(`xo-ts:${key}`, JSON.stringify({ t: Date.now(), v: list }));
           } catch {
@@ -1242,18 +1242,18 @@ export class ThemeSettings extends XoComponent<Props> {
         const pick: (Opt | undefined)[] = want.length
           ? want.map((o) => {
               const v = list.find((x) => x.value === o.value);
-              if (!v) console.warn(`[${TAG}] "${f.id}": trang ${f.page} không có mẫu "${o.value}" ( có: ${list.map((x) => x.value).join(', ')} )`);
+              if (!v) console.warn(`[${TAG}] "${f.id}": page ${f.page} has no variant "${o.value}" (available: ${list.map((x) => x.value).join(', ')})`);
               return v && { ...v, ...o, html: v.html };
             })
           : list;
         f.options = [f.options[0], ...(pick.filter(Boolean) as Opt[])];
         f.loaded = true;
-        if (this.errs.get(f.id)?.startsWith('Không tải được trang')) this.errs.delete(f.id);
+        if (this.errs.get(f.id)?.startsWith('Could not load page')) this.errs.delete(f.id);
         this.redraw(f);
       },
       (error) => {
         if (!this.ac.signal.aborted && this.fields.get(f.id) === f) {
-          this.errs.set(f.id, `Không tải được trang ${f.page} ( ${(error as Error).message} ).`);
+          this.errs.set(f.id, `Could not load page ${f.page} (${(error as Error).message}).`);
           this.redraw(f);
         }
         throw error;
@@ -1280,9 +1280,9 @@ export class ThemeSettings extends XoComponent<Props> {
     }
     if (token !== slot.token) return false;
     const o = f.options.find((x) => x.value === value);
-    if (!o?.html) throw new Error(`trang ${f.page} không có mẫu "${value}"`);
+    if (!o?.html) throw new Error(`page ${f.page} has no variant "${value}"`);
     const el = toSection(o.html);
-    if (!el) throw new Error('mẫu không có section');
+    if (!el) throw new Error('the variant has no section');
     this.replace(slot, el, true);
     return true;
   }
@@ -1454,11 +1454,11 @@ export class ThemeSettings extends XoComponent<Props> {
 
   private updateFab() {
     const b = this.schema?.button || {};
-    const label = b.label ?? 'Tuỳ biến';
+    const label = b.label ?? 'Customize';
     const pos = POSITIONS.includes(b.position!) ? b.position! : 'bottom-right';
     this.fab.querySelector(':scope > span')!.textContent = label;
     this.fab.dataset.pos = pos;
-    this.fab.setAttribute('aria-label', label || 'Tuỳ biến giao diện');
+    this.fab.setAttribute('aria-label', label || 'Customize the theme');
     this.dw?.classList.toggle('xo-ts__drawer--left', pos.endsWith('left'));
     // Đổi bên / overlay khi xo-modal đã chạy ( sửa schema ): đổi xo-observed để xo-modal đọc lại tuỳ chọn
     const attrs = this.modalAttrs();
@@ -1479,7 +1479,7 @@ export class ThemeSettings extends XoComponent<Props> {
     const titleId = uid();
     this.titleEl = h('h2', { class: 'xo-ts__title', id: titleId });
     // Nút đóng là xo-modal-trigger của chính modal
-    const close = h('button', { type: 'button', class: 'xo-ts__close', 'aria-label': 'Đóng' });
+    const close = h('button', { type: 'button', class: 'xo-ts__close', 'aria-label': 'Close' });
     close.innerHTML = CLOSE;
     this.ui = h('div', { class: 'xo-ts__ui' });
     this.statusEl = h('p', { class: 'xo-ts__status', role: 'status' });
@@ -1488,7 +1488,7 @@ export class ThemeSettings extends XoComponent<Props> {
       'div',
       { class: 'xo-ts__drawer', role: 'dialog', 'aria-labelledby': titleId },
       h('header', { class: 'xo-ts__head' }, this.titleEl, h('xo-modal-trigger' as 'div', { 'xo-name': this.modalName }, close)),
-      this.editorOn && h('div', { class: 'xo-ts__tabs' }, tab('Tuỳ biến', 'ui', true), tab('Schema', 'ed', false)),
+      this.editorOn && h('div', { class: 'xo-ts__tabs' }, tab('Customize', 'ui', true), tab('Schema', 'ed', false)),
       h('div', { class: 'xo-ts__body' }, this.ui),
       (this.footEl = this.renderFoot()),
     );
@@ -1511,7 +1511,7 @@ export class ThemeSettings extends XoComponent<Props> {
   }
 
   private renderBody() {
-    this.titleEl.textContent = this.schema?.title || 'Tuỳ biến giao diện';
+    this.titleEl.textContent = this.schema?.title || 'Customize the theme';
     // schema.footer có thể đổi ( attribute / bản sửa ): dựng lại thanh cuối
     const foot = this.renderFoot();
     if (this.footEl && this.footEl !== foot) this.footEl.replaceWith(foot);
@@ -1524,13 +1524,13 @@ export class ThemeSettings extends XoComponent<Props> {
         h(
           'div',
           { class: 'xo-ts__note' },
-          'Đang dùng schema sửa tạm ( lưu trong trình duyệt này ).',
-          h('button', { type: 'button', class: 'xo-ts__btn xo-ts__btn--sm', 'data-act': 'discard', text: 'Bỏ bản sửa' }),
+          'Using a temporary edited schema (saved in this browser only).',
+          h('button', { type: 'button', class: 'xo-ts__btn xo-ts__btn--sm', 'data-act': 'discard', text: 'Discard edits' }),
         ),
       );
     }
     if (this.problem) {
-      this.ui.append(h('div', { class: 'xo-ts__note xo-ts__note--err', role: 'alert' }, h('b', { text: 'Schema không hợp lệ.' }), ' ', this.problem));
+      this.ui.append(h('div', { class: 'xo-ts__note xo-ts__note--err', role: 'alert' }, h('b', { text: 'Invalid schema.' }), ' ', this.problem));
     }
     // Mỗi nhóm: xo-collapse-trigger ( nút ) + xo-collapse ( nội dung ), xo-name riêng. open: false thì đóng sẵn
     const run = ++this.renderN;
@@ -1547,7 +1547,7 @@ export class ThemeSettings extends XoComponent<Props> {
           h(
             'xo-collapse-trigger' as 'div',
             { 'xo-name': name, 'xo-active': open },
-            h('button', { type: 'button', class: 'xo-ts__group-btn', 'aria-expanded': String(open), 'aria-controls': cid, text: g.title || 'Tuỳ chọn' }),
+            h('button', { type: 'button', class: 'xo-ts__group-btn', 'aria-expanded': String(open), 'aria-controls': cid, text: g.title || 'Options' }),
           ),
           h(
             'xo-collapse' as 'div',
@@ -1558,7 +1558,7 @@ export class ThemeSettings extends XoComponent<Props> {
       this.groupEls.push({ el: group, ids: fields.map((f) => f.id) });
       this.ui.append(group);
     });
-    this.emptyEl = h('p', { class: 'xo-ts__empty', hidden: true, text: 'Trang này không có tuỳ chọn nào để đổi. Mở bảng ở trang khác ( trang chủ, sản phẩm… ) để thấy thêm.' });
+    this.emptyEl = h('p', { class: 'xo-ts__empty', hidden: true, text: 'Nothing on this page can be changed. Open the panel on another page (home, product…) to see more.' });
     this.ui.append(this.emptyEl);
     this.refresh();
     this.dw!.querySelectorAll<HTMLButtonElement>('.xo-ts__foot [data-act=reset],.xo-ts__foot [data-act=apply]').forEach((b) => (b.disabled = !this.schema));
@@ -1589,7 +1589,7 @@ export class ThemeSettings extends XoComponent<Props> {
           'div',
           { class: 'xo-ts__swatches', role: 'group', 'aria-labelledby': lid },
           ...sws,
-          h('input', { type: 'color', class: 'xo-ts__color', 'aria-label': `${name}: màu khác`, 'data-f': f.id }),
+          h('input', { type: 'color', class: 'xo-ts__color', 'aria-label': `${name}: custom color`, 'data-f': f.id }),
         ),
       );
     } else {
@@ -1605,7 +1605,7 @@ export class ThemeSettings extends XoComponent<Props> {
   private renderOpts(f: Field, labelledby: string | null) {
     const list = h('div', { class: f.options.some((o) => o.image) ? 'xo-ts__opts xo-ts__opts--img' : 'xo-ts__opts', role: 'group', 'aria-labelledby': labelledby });
     f.options.forEach((o, i) => list.append(this.renderOption(f, o, i)));
-    if (f.type === 'section-swap' && !f.loaded && !this.errs.has(f.id)) list.append(h('span', { class: 'xo-ts__wait', role: 'status', 'aria-label': 'Đang tải các mẫu' }));
+    if (f.type === 'section-swap' && !f.loaded && !this.errs.has(f.id)) list.append(h('span', { class: 'xo-ts__wait', role: 'status', 'aria-label': 'Loading variants' }));
     return list;
   }
 
@@ -1626,7 +1626,7 @@ export class ThemeSettings extends XoComponent<Props> {
       if (f.keep) u.pathname = location.pathname;
       const current = u.host === location.host;
       const blank = f.target === '_blank';
-      return h('a', { class: 'xo-ts__opt', href: u.href, target: blank ? '_blank' : null, rel: blank ? 'noopener' : null, 'aria-current': current ? 'true' : null }, ...kids, current && h('small', { text: 'Đang xem' }));
+      return h('a', { class: 'xo-ts__opt', href: u.href, target: blank ? '_blank' : null, rel: blank ? 'noopener' : null, 'aria-current': current ? 'true' : null }, ...kids, current && h('small', { text: 'Current' }));
     }
     return h('button', { type: 'button', class: 'xo-ts__opt', 'data-f': f.id, 'data-o': i, 'aria-pressed': 'false' }, ...kids);
   }
@@ -1640,8 +1640,8 @@ export class ThemeSettings extends XoComponent<Props> {
   private renderFoot() {
     const cfg = this.schema?.footer || {};
     const label = (v: unknown, def: string) => (v === false ? null : typeof v === 'string' && v.trim() ? v : def);
-    const reset = label(cfg.reset, 'Đặt lại');
-    const apply = label(cfg.apply, 'Áp dụng');
+    const reset = label(cfg.reset, 'Reset');
+    const apply = label(cfg.apply, 'Apply');
     if (!reset && !apply) return this.statusEl;
     return h(
       'footer',
@@ -1722,7 +1722,7 @@ export class ThemeSettings extends XoComponent<Props> {
   private act(name: string, b: HTMLElement) {
     if (name === 'reset') {
       this.reset();
-      this.say('Đã đặt lại như ban đầu.');
+      this.say('Reset to the original.');
     } else if (name === 'apply') this.apply();
     else if (name === 'tab') {
       const ed = b.dataset.tab === 'ed';
@@ -1738,10 +1738,10 @@ export class ThemeSettings extends XoComponent<Props> {
         this.edArea().value = this.sourceText();
         this.checkEditor();
       }
-      this.say('Đã bỏ bản sửa, dùng lại schema của theme.');
+      this.say('Edits discarded, using the theme schema again.');
     } else if (name === 'copy-json') {
       const { data } = parseText(this.edArea().value);
-      if (data) this.copy(JSON.stringify(data)).then(() => this.say('Đã chép JSON. Dán vào ô cài đặt của theme.'));
+      if (data) this.copy(JSON.stringify(data)).then(() => this.say('JSON copied. Paste it into the theme setting.'));
     }
   }
 
@@ -1836,7 +1836,7 @@ export class ThemeSettings extends XoComponent<Props> {
     const box = this.renderField(f);
     // Danh sách lựa chọn: tên field đã ở đầu popover
     if (f.options.length) box.querySelector(':scope > .xo-ts__label')?.remove();
-    const close = h('button', { type: 'button', class: 'xo-ts__close', 'aria-label': 'Đóng' });
+    const close = h('button', { type: 'button', class: 'xo-ts__close', 'aria-label': 'Close' });
     close.innerHTML = CLOSE;
     close.addEventListener('click', () => xoPopoverApi()?.close(name));
     const panel = h(
@@ -1868,7 +1868,7 @@ export class ThemeSettings extends XoComponent<Props> {
       sig,
     );
     if (!window.customElements.get('xo-popover')) {
-      const t = window.setTimeout(() => !window.customElements.get('xo-popover') && console.error(`[${TAG}] Cần xo-popover của xo-webcomponents cho field inline "${f.id}".`), 3000);
+      const t = window.setTimeout(() => !window.customElements.get('xo-popover') && console.error(`[${TAG}] xo-popover from xo-webcomponents is required for the inline field "${f.id}".`), 3000);
       this.ac.signal.addEventListener('abort', () => clearTimeout(t));
     }
     this.append(pop);
@@ -1885,7 +1885,7 @@ export class ThemeSettings extends XoComponent<Props> {
   private inlineButton(cfg: Inline, text: string): HTMLElement {
     const tpls = Array.from(this.querySelectorAll<HTMLTemplateElement>(':scope > template[xo-inline-button]'));
     const tpl = (cfg.button && tpls.find((t) => t.getAttribute('xo-inline-button') === cfg.button)) || tpls.find((t) => !t.getAttribute('xo-inline-button'));
-    if (cfg.button && tpl?.getAttribute('xo-inline-button') !== cfg.button) console.warn(`[${TAG}] Không có <template xo-inline-button="${cfg.button}"> → dùng nút mặc định`);
+    if (cfg.button && tpl?.getAttribute('xo-inline-button') !== cfg.button) console.warn(`[${TAG}] No <template xo-inline-button="${cfg.button}"> → using the default button`);
     let btn: HTMLElement;
     if (!tpl) {
       btn = h('button', { type: 'button', class: 'xo-ts-inline__btn' }, h('span', { text }));
@@ -1935,9 +1935,9 @@ export class ThemeSettings extends XoComponent<Props> {
       h(
         'div',
         { class: 'xo-ts__row' },
-        h('button', { type: 'button', class: 'xo-ts__btn xo-ts__btn--pri', 'data-act': 'ed-apply', text: 'Áp dụng' }),
-        h('button', { type: 'button', class: 'xo-ts__btn', 'data-act': 'copy-json', text: 'Sao chép JSON' }),
-        h('button', { type: 'button', class: 'xo-ts__btn', 'data-act': 'discard', text: 'Bỏ bản sửa' }),
+        h('button', { type: 'button', class: 'xo-ts__btn xo-ts__btn--pri', 'data-act': 'ed-apply', text: 'Apply' }),
+        h('button', { type: 'button', class: 'xo-ts__btn', 'data-act': 'copy-json', text: 'Copy JSON' }),
+        h('button', { type: 'button', class: 'xo-ts__btn', 'data-act': 'discard', text: 'Discard edits' }),
       ),
     );
     this.ui.after(this.ed);
@@ -1951,7 +1951,7 @@ export class ThemeSettings extends XoComponent<Props> {
     const res: Checked = parsed.error ? { schema: null, errors: [parsed.error], warnings: [] } : validate(parsed.data!);
     const fields = res.schema ? res.schema.groups.reduce((n, g) => n + g.fields.length, 0) : 0;
     const items = [...res.errors.map((m) => h('li', { class: 'xo-ts__msg--e', text: `✗ ${m}` })), ...res.warnings.map((m) => h('li', { class: 'xo-ts__msg--w', text: `! ${m}` }))];
-    if (!res.errors.length) items.unshift(h('li', { class: 'xo-ts__msg--ok', text: `✓ Hợp lệ: ${res.schema!.groups.length} nhóm, ${fields} field` }));
+    if (!res.errors.length) items.unshift(h('li', { class: 'xo-ts__msg--ok', text: `✓ Valid: ${res.schema!.groups.length} group(s), ${fields} field(s)` }));
     this.ed.querySelector('.xo-ts__msgs')!.replaceChildren(...items);
     this.ed.querySelector<HTMLButtonElement>('[data-act=ed-apply]')!.disabled = !!res.errors.length;
     this.ed.querySelector<HTMLButtonElement>('[data-act=copy-json]')!.disabled = !!parsed.error;
@@ -1966,6 +1966,6 @@ export class ThemeSettings extends XoComponent<Props> {
     storage.setItem(this.key('schema'), text);
     this.useSchema(text, false);
     this.checkEditor();
-    this.say('Đã áp dụng schema sửa ( chỉ trong trình duyệt này ).');
+    this.say('Edited schema applied (this browser only).');
   }
 }

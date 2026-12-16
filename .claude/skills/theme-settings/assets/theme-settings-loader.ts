@@ -22,7 +22,7 @@ let chunk: Promise<unknown> | null = null;
 const load = () =>
   (chunk ||= import(/* webpackChunkName: "theme-settings" */ './theme-settings').catch((error) => {
     chunk = null;
-    console.error(`[${TAG}] Không tải được component:`, error);
+    console.error(`[${TAG}] Failed to load the component:`, error);
   }));
 
 function setup(el: HTMLElement) {

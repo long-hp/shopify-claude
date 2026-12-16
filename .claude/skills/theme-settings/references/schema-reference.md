@@ -19,7 +19,7 @@ HTML. Custom HTML (the inline button) comes from a `<template>` the theme writes
 
 ```json
 {
-  "title": "Customize",                         // drawer title (default "Tuỳ biến giao diện")
+  "title": "Customize",                         // drawer title (default "Customize the theme")
   "button": { "label": "Customize", "position": "bottom-right" },
   "drawer": { "overlay": false, "lockScroll": false },
   "footer": { "reset": "Reset", "apply": "Apply" },
