@@ -142,7 +142,7 @@ Scroll ruler: numbers `0..1` = fraction of the range; usually use `%` stops inst
 | Attribute | Values | Meaning |
 |---|---|---|
 | `xo-split` | `chars` · `words` · `lines`, comma list | what moves — the finest unit listed. Empty value = `words,chars` |
-| `xo-split-mask` | empty · `lines` · `words` · `chars` · `none` | `overflow: hidden` boxes so units rise from behind an edge. Empty = line level |
+| `xo-split-mask` | empty · `lines` · `words` · `chars` · `none` | `overflow: hidden` boxes so units rise from behind an edge. Empty = line level. **Default: leave it out or `lines`** — `words` / `chars` only when each unit must clip on its own, or as the mixed-font last resort (Troubleshooting) |
 
 - `lines,chars` / `lines,words`: chars / words move, lines are used for masks.
 - At the end state the element gets `xo-split-done` and masks turn `overflow: visible` (descenders and Vietnamese diacritics are not clipped).
@@ -351,7 +351,7 @@ One line each: symptom → fix. Confirm unusual cases with the `xo-components` M
 - **Path silently ignored** with `xo-motion-fromto` `from: { x, y }` + `to: { motionPath }` → put the path in `xo-motion-to` only.
 - **Axonometric tilt looks wrong** → transforms compose `rotate` then `rotateX`; split the axes over nested elements.
 - **A property jumps at its first stop** → keyframe values hold before a property's first stop; state `scale: 1`, `z: 0` explicitly in the opening stop.
-- **Italic / second-font word splits onto its own "line"** (lines grouped by `offsetTop`; `inline_richtext` `<em>` in the subheading font) → `xo-split-mask="words"` on mixed-font headings.
+- **Italic / second-font word splits onto its own "line"** (lines grouped by `offsetTop`; `inline_richtext` `<em>` in the subheading font) → keep the line mask (no attribute, or `lines`) and check the heading in the browser; only if that run really detaches, switch that one heading to `xo-split-mask="words"`.
 - **Glyph tops or Vietnamese diacritics clipped in a masked rise** → start from `y: '140%'`.
 - **Scramble widens the mobile layout** (its screen-reader copy is absolutely positioned) → `position: relative` on the parent; it splits once, so a new value needs a fresh span.
 - **Expression returns 0 or throws** → `this.offsetParent` throws on `display: none`, a `display: contents` parent measures 0, `window.innerWidth/innerHeight` can be stale on mobile; measure a real element. Expressions return px numbers — `var(--u)` / `cqw` do not resolve.

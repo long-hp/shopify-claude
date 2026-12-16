@@ -118,7 +118,7 @@ The text plays when its item becomes `xo-active` while the scene is on screen an
 ```liquid
 <i class="xo-story__cue" id="{{ section.id }}-cue-{{ forloop.index }}" style="--a: 0.19; --b: 0.49"></i>
 <{{ motion_tag }} xo-scroll-target="#{{ section.id }}-cue-{{ forloop.index }}" xo-start="top center" xo-end="bottom center" xo-reverse>
-  <h3 xo-split="chars" xo-split-mask="words" xo-motion-from="{ y: '140%', stagger: 0.018 }">{{ block.settings.title | escape }}</h3>
+  <h3 xo-split="chars" xo-motion-from="{ y: '140%', stagger: 0.018 }">{{ block.settings.title | escape }}</h3>
   <p xo-motion-from="{ opacity: 0, scale: 0.6, ease: 'spring.bouncy' }" xo-motion-at="<0.08">{{ block.settings.product.price | money }}</p>
 </{{ motion_tag }}>
 ```
