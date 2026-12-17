@@ -24,6 +24,7 @@ HTML. Custom HTML (the inline button) comes from a `<template>` the theme writes
   "drawer": { "overlay": false, "lockScroll": false },
   "footer": { "reset": "Reset", "apply": "Apply" },
   "cache": 600,                                 // seconds the variants of a showcase page stay in sessionStorage; 0 = memory only
+  "note": [ "### About this demo", "…" ],       // optional markdown shown at the end of the drawer body
   "groups": [ { "title": "Header", "open": true, "fields": [ … ] } ]
 }
 ```
@@ -37,6 +38,34 @@ HTML. Custom HTML (the inline button) comes from a `<template>` the theme writes
 - `groups[].open: false` starts that group collapsed (groups are `xo-collapse`). A group whose fields are all inline
   is not rendered in the drawer.
 - Every field may have `label` and `info` (hint under the field) and `inline` (§5).
+- `note` (optional): a short markdown block rendered at the **end of the drawer body**, after the last group, in
+  small muted text (links in the accent colour). Use it to tell visitors what the panel does and where to go next:
+  "changes are a preview saved in this browser only", what Apply / Reset do, a link to the docs, purchase page or
+  support. Not shown in inline popovers.
+  - Value: a string, or an **array of strings = lines** (`""` = blank line) — easier to write and review inside the
+    Liquid `capture`. Anything else is ignored with a warning.
+  - Syntax: `#` / `##` / `###` headings, paragraphs (separated by a blank line), line breaks inside a paragraph,
+    `-` / `1.` lists, `>` quote, `---` rule, `**bold**`, `*italic*`, `` `code` ``, `[text](url)` (one pair of
+    parentheses inside the URL is fine). No tables, images or raw HTML.
+  - Safe by construction: rendered with DOM nodes, never `innerHTML` — HTML in the string shows as text; links
+    accept only `http` / `https` / relative URLs (other origins open in a new tab), `javascript:` and the like are
+    dropped and only the text is kept.
+  - In Liquid the schema sits in `xo-schema="{{ … | strip_newlines | escape }}"`, so write line breaks as array
+    items (or `\n` inside a string), never real newlines inside one string. `{{ … }}` outputs such as
+    `{{ routes.root_url }}` or `{{ pages['about'].url }}` work in links.
+  - Keep it to 2–6 lines: it sits below every group, so a long note pushes nothing but is rarely read.
+
+  ```json
+  "note": [
+    "### About this demo",
+    "Changes are a **preview** saved in this browser only — the store is not touched.",
+    "",
+    "- **Apply** keeps them while you browse",
+    "- **Reset** brings back the original theme",
+    "",
+    "Like it? [Get the theme](https://themes.shopify.com/) or read the [docs]({{ pages['docs'].url }})."
+  ]
+  ```
 
 ## 2. Targets
 

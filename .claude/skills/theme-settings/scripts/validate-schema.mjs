@@ -77,6 +77,8 @@ if (!isObj(data)) errors.push('Schema must be an object');
 else {
   if (data.button?.position && !POS.includes(data.button.position)) warnings.push(`button.position "${data.button.position}" not one of ${POS.join(', ')}`);
   if (data.footer && data.footer.apply === false) warnings.push('footer.apply is false: visitors cannot save their choices');
+  if (data.note != null && typeof data.note !== 'string' && !(Array.isArray(data.note) && data.note.every((l) => typeof l === 'string')))
+    warnings.push('"note" must be a markdown string or an array of strings (lines): it will be ignored');
   if (!Array.isArray(data.groups)) errors.push('Missing "groups" array');
 }
 

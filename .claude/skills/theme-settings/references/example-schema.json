@@ -13,6 +13,13 @@
     "apply": "Apply"
   },
   "cache": 600,
+  "note": [
+    "### About this demo",
+    "Changes are a **preview** saved in this browser only.",
+    "",
+    "- **Apply** keeps them while you browse",
+    "- **Reset** brings back the original theme"
+  ],
   "groups": [
     {
       "title": "Header",

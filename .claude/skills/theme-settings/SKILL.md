@@ -99,6 +99,8 @@ pages are store content, the theme cannot create them. Then validate templates
    - **Presets & links group**: a `link` field with one card per demo store (`label`, `url`, `keep: true` to stay on
      the same path) and, if agreed, `preset` buttons whose `values` reference existing field ids.
    - ONE schema for the whole theme — fields whose target is absent are hidden per page.
+   - Optional `note`: 2–6 lines of markdown at the end of the drawer body (what the panel is, what Apply / Reset do,
+     a link to the theme / docs / support), written as an array of lines — syntax and limits in the reference §1.
 3. **Liquid hook** (`references/liquid-hook.md`): snippet capturing the JSON →
    `<xo-theme-settings xo-schema="{{ … | strip_newlines | escape }}" xo-preload="idle">` with the static button from
    `assets/static-button.liquid`, rendered before `</body>` inside the agreed guard and `{% unless request.design_mode %}`.

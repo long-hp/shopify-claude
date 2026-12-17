@@ -36,7 +36,7 @@
  * Schema: JSON ( hoặc JSON "lỏng" ) đọc bằng objectParse, không chạy code. Khung:
  *   { "title"?, "button"?: { "label", "position" }, "drawer"?: { "overlay"?, "lockScroll"? },
  *     "footer"?: { "reset"?: "Đặt lại" | false, "apply"?: "Áp dụng" | false }, "cache"?: giây,
- *     "groups": [ { "title", "open"?, "fields": [ … ] } ] }
+ *     "note"?: markdown ( chuỗi hoặc mảng dòng, hiện cuối thân drawer ), "groups": [ { "title", "open"?, "fields": [ … ] } ] }
  * Field ( "type" ): section-swap, visibility, color, range, toggle, select, preset, link — khoá của từng loại xem validate().
  *
  * section-swap: các bản thay nằm trong 1 TRANG SHOWCASE dựng bằng Liquid thật ( "page": "/pages/hero-showcase", cùng
@@ -168,6 +168,11 @@ interface Schema {
   /** Nút cuối drawer: chuỗi = đổi chữ, false = ẩn ( ẩn cả 2 thì không có thanh cuối ) */
   footer?: { reset?: string | boolean; apply?: string | boolean };
   cache?: number;
+  /**
+   * Ghi chú markdown hiện cuối thân drawer ( sau nhóm cuối ). Chuỗi, hoặc mảng chuỗi = các dòng ( viết JSON dài cho dễ );
+   * validate() chuẩn hoá thành chuỗi. Cú pháp: xem renderMarkdown()
+   */
+  note?: string;
   groups: Group[];
 }
 
@@ -257,6 +262,96 @@ function safeUrl(raw: unknown): URL | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Markdown nhỏ cho schema.note ( ghi chú cuối drawer ). Dựng bằng h() ( textContent / setAttribute, không innerHTML ) nên
+ * chuỗi trong schema không chèn được HTML / script. Hỗ trợ:
+ *   khối: # / ## / ### tiêu đề, đoạn ( cách nhau 1 dòng trống ), xuống dòng trong đoạn, - * + danh sách, 1. danh sách số,
+ *         > trích dẫn, --- / *** kẻ ngang
+ *   trong dòng: **đậm**, *nghiêng* / _nghiêng_, `code`, [chữ](url) ( chỉ http / https / tương đối; khác origin thì mở tab mới )
+ */
+
+type Inline = (Node | string)[];
+
+// URL trong [chữ](url) được chứa 1 cặp ngoặc lồng ( vd link Wikipedia "…_(film)" )
+const URL_PART = String.raw`\(((?:[^()\s]|\([^()\s]*\))+)\)`;
+const INLINE = new RegExp(String.raw`(` + '`[^`]+`' + String.raw`)|(\*\*[^*]+\*\*)|(\[[^\]]+\]${URL_PART})|(\*[^*\s][^*]*\*|_[^_\s][^_]*_)`);
+const LINK = new RegExp(String.raw`^\[([^\]]+)\]${URL_PART}$`);
+
+function inline(text: string): Inline {
+  const out: Inline = [];
+  let rest = text;
+  while (rest) {
+    const m = INLINE.exec(rest);
+    if (!m) {
+      out.push(rest);
+      break;
+    }
+    if (m.index) out.push(rest.slice(0, m.index));
+    const [token] = m;
+    if (m[1]) out.push(h('code', { text: token.slice(1, -1) }));
+    else if (m[2]) out.push(h('strong', {}, ...inline(token.slice(2, -2))));
+    else if (m[3]) {
+      const [, label, href] = LINK.exec(token)!;
+      const u = safeUrl(href);
+      if (u) {
+        const external = u.origin !== location.origin;
+        out.push(h('a', { href: u.href, target: external ? '_blank' : null, rel: external ? 'noopener noreferrer' : null }, ...inline(label)));
+      } else {
+        out.push(...inline(label));
+      }
+    } else out.push(h('em', {}, ...inline(token.slice(1, -1))));
+    rest = rest.slice(m.index + token.length);
+  }
+  return out;
+}
+
+/** Các dòng của 1 đoạn: nối bằng <br> */
+function lines(rows: string[]): Inline {
+  return rows.flatMap((row, i) => (i ? [h('br'), ...inline(row)] : inline(row)));
+}
+
+function renderMarkdown(source: string): DocumentFragment {
+  const frag = document.createDocumentFragment();
+  const rows = source.replace(/\r\n?/g, '\n').split('\n');
+  let i = 0;
+  while (i < rows.length) {
+    const row = rows[i].trim();
+    if (!row) {
+      i++;
+    } else if (/^(-{3,}|\*{3,})$/.test(row)) {
+      frag.append(h('hr'));
+      i++;
+    } else if (/^#{1,3}\s/.test(row)) {
+      const level = /^#+/.exec(row)![0].length;
+      frag.append(h(`h${level + 2}` as 'h3', {}, ...inline(row.replace(/^#+\s+/, ''))));
+      i++;
+    } else if (/^([-*+]|\d+[.)])\s/.test(row)) {
+      const ordered = /^\d/.test(row);
+      const list = h(ordered ? 'ol' : 'ul');
+      while (i < rows.length && (ordered ? /^\s*\d+[.)]\s/ : /^\s*[-*+]\s/).test(rows[i])) {
+        list.append(h('li', {}, ...inline(rows[i].trim().replace(/^([-*+]|\d+[.)])\s+/, ''))));
+        i++;
+      }
+      frag.append(list);
+    } else if (row.startsWith('>')) {
+      const quote: string[] = [];
+      while (i < rows.length && rows[i].trim().startsWith('>')) {
+        quote.push(rows[i].trim().replace(/^>\s?/, ''));
+        i++;
+      }
+      frag.append(h('blockquote', {}, ...lines(quote)));
+    } else {
+      const para: string[] = [];
+      while (i < rows.length && rows[i].trim() && !/^(#{1,3}\s|[-*+]\s|\d+[.)]\s|>|-{3,}$|\*{3,}$)/.test(rows[i].trim())) {
+        para.push(rows[i].trim());
+        i++;
+      }
+      frag.append(h('p', {}, ...lines(para)));
+    }
+  }
+  return frag;
 }
 
 /** Thông báo lỗi cú pháp kèm dòng / cột nếu trình duyệt cho vị trí ( Chrome, Firefox; Safari không có ) */
@@ -443,7 +538,12 @@ function validate(data: Dict): Checked {
     p.options.forEach((o) => Object.keys(o.values || {}).forEach((k) => !ids.has(k) && warnings.push(`${at}: values.${k} matches no field`))),
   );
   if (!groups.some((g) => g.fields.length)) warnings.push('The schema has no valid field yet');
-  return { schema: { ...data, groups } as Schema, errors, warnings };
+  // note: chuỗi markdown, hoặc mảng chuỗi ( mỗi phần tử 1 dòng )
+  let note: string | undefined;
+  if (typeof data.note === 'string') note = data.note;
+  else if (Array.isArray(data.note) && data.note.every((line) => typeof line === 'string')) note = data.note.join('\n');
+  else if (data.note != null) warnings.push('"note" must be a markdown string or an array of strings → ignored');
+  return { schema: { ...data, note: note?.trim() || undefined, groups } as Schema, errors, warnings };
 }
 
 /** Giá trị thô ( localStorage, API ) → giá trị hợp lệ của field, sai thì undefined */
@@ -669,6 +769,22 @@ const CSS_PANEL = `
 & :is(.xo-ts__body,.xo-ts__textarea)::-webkit-scrollbar-thumb:hover,&.xo-ts-pop::-webkit-scrollbar-thumb:hover{background-color:rgba(24,24,27,.32)}
 & :is(.xo-ts__body,.xo-ts__textarea)::-webkit-scrollbar-corner,&.xo-ts-pop::-webkit-scrollbar-corner{background:transparent}
 @supports (-moz-appearance:none){& :is(.xo-ts__body,.xo-ts__textarea),&.xo-ts-pop{scrollbar-width:thin;scrollbar-color:rgba(24,24,27,.22) transparent}}
+
+/* Ghi chú markdown cuối thân drawer ( schema.note ): chữ nhỏ, màu mờ, không khung, link màu nhấn */
+& .xo-ts__md{margin:4px 0 2px;padding:10px 12px 6px;color:var(--mu);font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+& .xo-ts__md > *{margin:0 0 8px}
+& .xo-ts__md > :last-child{margin-bottom:0}
+& .xo-ts__md :is(h3,h4,h5){margin:12px 0 6px;color:var(--fg);font-size:12.5px;font-weight:600;line-height:1.35}
+& .xo-ts__md h3{font-size:13px}
+& .xo-ts__md > :is(h3,h4,h5):first-child{margin-top:0}
+& .xo-ts__md strong{color:var(--fg);font-weight:600}
+& .xo-ts__md a{color:var(--ac-deep);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ac) 45%,transparent);text-underline-offset:2px;transition:text-decoration-color .2s var(--ease)}
+& .xo-ts__md a:hover{text-decoration-color:currentColor}
+& .xo-ts__md code{padding:1px 5px;border-radius:5px;background:var(--hv);color:var(--fg);font:500 11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
+& .xo-ts__md :is(ul,ol){padding-left:18px}
+& .xo-ts__md li + li{margin-top:3px}
+& .xo-ts__md blockquote{padding-left:10px;border-left:2px solid var(--ln)}
+& .xo-ts__md hr{height:0;margin:12px 0;border:0;border-top:1px solid var(--ln)}
 
 /* Popover của field inline: cùng phong cách thẻ */
 &.xo-ts-pop{width:min(310px,calc(100vw - 24px));height:auto;max-height:min(70vh,560px);margin:0;padding:0;overflow:auto;overscroll-behavior:contain;border:1px solid var(--ln);border-radius:14px;background:var(--bg);box-shadow:0 1px 2px rgba(24,24,27,.04),0 20px 50px -12px rgba(24,24,27,.3)}
@@ -1606,6 +1722,8 @@ export class ThemeSettings extends XoComponent<Props> {
     });
     this.emptyEl = h('p', { class: 'xo-ts__empty', hidden: true, text: 'Nothing on this page can be changed. Open the panel on another page (home, product…) to see more.' });
     this.ui.append(this.emptyEl);
+    // Ghi chú markdown của schema ( note ): cuối thân drawer, sau mọi nhóm
+    if (this.schema?.note) this.ui.append(h('div', { class: 'xo-ts__md' }, renderMarkdown(this.schema.note)));
     this.refresh();
     this.dw!.querySelectorAll<HTMLButtonElement>('.xo-ts__foot [data-act=reset],.xo-ts__foot [data-act=apply]').forEach((b) => (b.disabled = !this.schema));
     this.sync();
