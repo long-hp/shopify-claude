@@ -1,7 +1,7 @@
 ---
 name: theme-settings
 description: "Install and configure the <xo-theme-settings> floating 'try the theme' panel on a Shopify DEMO store: a fixed button opens a drawer where visitors swap header / footer / any section for other designs (read from Liquid showcase pages), change colors, corner radius, fonts, toggle classes, hide sections, apply presets, or jump to the other preset demo stores; chosen fields can instead sit as a small inline button on the section itself (xo-popover). It audits the whole theme with a script, grills the user round by round (recommended answers, decision tree) into a confirmed spec, GENERATES the showcase pages the swaps read from (heading_<value> page templates, header / footer demo layouts + demo groups), captures each variant and draws its thumbnail, then writes the component, schema and layout hook and verifies them on the store. Use this skill WHENEVER the user wants a demo customizer / style switcher / 'theme settings panel' / 'bảng tuỳ biến' / 'cho khách thử đổi header footer trên demo' / 'nút cài đặt nổi trên store demo' / 'đổi giao diện section ở demo' / 'link sang các preset demo' / 'nút setting inline trên section' / 'tạo trang demo / trang showcase hero header footer' / 'thêm ảnh cho lựa chọn' — even if they don't name xo-theme-settings. NOT for Shopify's own theme editor settings (settings_schema.json for merchants) — that is the schema skill."
-argument-hint: "[what visitors should be able to change] (optional — the interview asks; e.g. 'header, footer, hero inline, bo góc, link sang các preset')"
+argument-hint: "[what visitors should be able to change] (optional — the interview asks; e.g. 'header, footer, hero inline, border radius, links to the presets')"
 ---
 
 # /theme-settings — demo-store customizer (`<xo-theme-settings>`)
@@ -12,7 +12,7 @@ One job: put a working `<xo-theme-settings>` panel on the theme's **demo storefr
 **this** theme — its real sections, its real CSS variables / classes, its real corner-radius mechanism — so a
 prospective buyer can preview variations live, then Apply or Reset.
 
-The component already exists (bundled in `assets/theme-settings.ts`); this skill does not redesign it. The value
+The component already exists (shared package `@xo/demo-kit`, `packages/demo-kit/src/theme-settings/`); this skill does not redesign it. The value
 this skill adds is **correct configuration and the pages behind it**: targets that match the theme's DOM on every
 preset store, showcase pages that actually hold the variants, CSS variables / classes the theme actually reads, and a
 spec the user agreed to. A schema written from guesses renders a panel whose buttons do nothing; a page the store
@@ -25,11 +25,13 @@ panel fetches that page once; every marker — a section keyed `heading_<value>`
 header/footer demo layout — becomes an option, and the section after it replaces the live target. Variants therefore
 render with their **saved settings**. Fields with `inline` leave the drawer and sit as a small button on a section.
 
-Chat in the user's language; write code, schema labels the user didn't dictate, comments and file contents in
-English (project convention). Visible panel labels follow whatever language the user wants their visitors to see —
-ask if unclear (default: the store's main language). The component's built-in texts are English (button
-"Customize", title "Customize the theme", Reset / Apply, empty-state note, aria-labels, schema errors); for
-another language set `title`, `button.label`, `footer.*`, group titles and field labels in the schema.
+Chat in the user's language, but **everything the skill produces is English**, even when the user writes in another
+language: schema `title`, group titles, field / option labels, button label, Reset / Apply labels, showcase page
+headings and markers' labels, snippet `{% comment %}` text, code comments, the spec file. Demo stores are reviewed
+and shopped in English, and the component's built-in fallbacks ("Customize", "Reset", "Apply", …) are English, so a
+mixed-language panel is the failure to avoid. Use another language only when the user explicitly asks for visitor-facing
+labels in it — then translate every visible label (incl. `apply` / `reset` in the schema) so nothing falls back to
+English mid-panel.
 
 ## When to use / not
 
@@ -55,7 +57,7 @@ node .claude/skills/theme-settings/scripts/audit-theme.mjs
 
 It inventories what the panel could expose — swappable families, header / footer looks, the first section of every
 home preset, live groups, global controls, existing showcase pages and demo layouts, preset demo stores — and warns
-about traps (keys that differ per preset, no copy plugin, no xo-webcomponents). Dig deeper with
+about traps (keys that differ per preset, no demo-files copy, no xo-webcomponents). Dig deeper with
 `references/theme-audit.md` where it flags something. If `.agent-state/THEME-SETTINGS.md` exists, read it: you are
 updating an agreed spec, not starting over.
 
@@ -75,18 +77,31 @@ spec anyway and state the choices.
 For every area whose page is missing (or that the user wants rebuilt), generate it with
 `scripts/scaffold-showcase.mjs` — `references/showcase-pages.md` has both shapes (template sections →
 `page.<area>.all.json` with `heading_<value>` markers; groups → demo layout + demo groups + `page.<area>.all.json`), the
-copy plugin they need, and the **store checklist** (create page, handle, assign template, publish) the user must do —
+vite-xotiny version they need, and the **store checklist** (create page, handle, assign template, publish) the user must do —
 pages are store content, the theme cannot create them. Then validate templates
 (`validate-templates.py` if the project has it).
 
 ### 4. Write the component, schema and hook
 
-1. **Component (lazy-loaded)**: copy `assets/theme-settings-loader.ts` → `src/theme-settings-loader.ts` and
-   `assets/theme-settings.ts` → `src/theme-settings.ts` (directly in `src/`, not `src/scripts/` — that folder is
-   auto-imported eagerly). Import only the loader in `src/main.ts`: `import "./theme-settings-loader";`. Skip copies
-   that are already identical. Don't edit the component to fit a schema — the schema adapts to the theme.
-   Why: the panel costs nothing at page load; the chunk loads on hover / click, when idle ~3.5 s after load, or at once
+1. **Component (lazy-loaded)**: it lives in the shared `@xo/demo-kit` package — `packages/demo-kit/src/theme-settings/`
+   at the monorepo root (`../../packages/demo-kit` from a theme). The theme only loads it:
+   - `"@xo/demo-kit": "workspace:*"` in the theme's `dependencies`, then `pnpm install` at the monorepo root;
+   - `src/pages/demo/theme-settings-loader.script-global.ts` (auto-imported by `src/utils/import-pages-global.ts`,
+     nothing to add in `main.ts`): `import { initThemeSettings } from '@xo/demo-kit'; initThemeSettings();`.
+
+   The panel costs nothing at page load; the chunk loads on hover / click, when idle ~3.5 s after load, or at once
    for a visitor with saved values; never for bots (PSI) or in the theme editor.
+
+   Don't copy the component into the theme or into this skill: copies drift apart, and a fix made in one never reaches
+   the other themes. Don't edit it to fit a schema either — the schema adapts to the theme. A real component change goes
+   into the package and reaches every theme using it, so tell the user before making one.
+   Package guide: `packages/demo-kit/docs/theme-settings.md`. No `packages/demo-kit` next to the theme → stop and ask.
+
+   **Theme with its own copy** (the audit says so: `theme-settings.ts` under `src/`): offer to move it to the package.
+   Diff the copy against the package first and show the user any local change that would be lost; then point the loader
+   at `initThemeSettings()`, delete the copy, and drop its leftovers (the `import "./theme-settings-loader"` in
+   `main.ts`, or the `!../pages/demo/theme-settings/**` exclusion in `src/utils/import-pages.ts`). Replace the
+   snippet's `<style>` with the one in `assets/static-button.liquid` too.
 2. **Schema** (`references/schema-reference.md`), straight from the spec:
    - `section-swap.target`: `match` on a part of the section key that is the same on **every** preset store
      (`"__header"`, `"__hero_"`), then `selector`; `index` only when the user insists (it shifts with header-group
@@ -103,8 +118,12 @@ pages are store content, the theme cannot create them. Then validate templates
      a link to the theme / docs / support), written as an array of lines — syntax and limits in the reference §1.
 3. **Liquid hook** (`references/liquid-hook.md`): snippet capturing the JSON →
    `<xo-theme-settings xo-schema="{{ … | strip_newlines | escape }}" xo-preload="idle">` with the static button from
-   `assets/static-button.liquid`, rendered before `</body>` inside the agreed guard and `{% unless request.design_mode %}`.
+   `assets/static-button.liquid`, rendered before `</body>` inside the agreed guard and `{% unless request.design_mode %}`,
+   the whole block wrapped in `xo:demo-start` / `xo:demo-end` comments.
    Keep Liquid control flow out of the JSON when possible (the file validator can't parse it).
+   The snippet's inline `<style>` (from `static-button.liquid`) comes after the `<style>` the component injects and
+   wins at equal specificity — any FAB rule changed in `packages/demo-kit/src/theme-settings/styles.ts` (transition, hover…) must be changed in
+   `static-button.liquid` too, or it is silently overridden.
 
 ### 5. Thumbnails
 
@@ -130,7 +149,9 @@ entry when the field lists options; how to swap thumbnails for screenshots; the 
 **Apply** saves & closes; **Reset** restores & stays open; **X / Esc / button** resets & closes; **inline** fields
 save on change and survive Reset). Mention that theme scripts re-initialising only on `shopify:section:load` inside
 `Shopify.designMode` should also listen to `xo:dom:load` (xo-webcomponents V1.9.29+ does). Update the spec file's
-checklist with what is still open.
+checklist with what is still open. Removing the panel from a store build: delete the
+`xo:demo-start` … `xo:demo-end` block from the layout and the
+`src/pages/demo/` folder — check nothing else outside it `@import`s / imports a file in it (e.g. a global SCSS).
 
 ## References
 
@@ -138,7 +159,7 @@ checklist with what is still open.
 |---|---|
 | `references/theme-audit.md` | Step 1 — what the audit script covers, manual greps, mapping facts to fields |
 | `references/interview.md` | Step 2 — decision tree, rounds, recommended answers, spec template |
-| `references/showcase-pages.md` | Step 3 — page shapes, scaffold script, copy plugin, store checklist, other areas |
+| `references/showcase-pages.md` | Step 3 — page shapes, scaffold script, demo-files copy, store checklist, other areas |
 | `references/schema-reference.md` | Step 4 — every schema key, field type, behaviour, events, API, gotchas |
 | `references/liquid-hook.md` | Step 4 — snippet + layout templates and guard options |
 | `references/example-schema.json` | A complete working schema to adapt (do not paste blindly) |
@@ -147,6 +168,6 @@ checklist with what is still open.
 | `scripts/scaffold-showcase.mjs` | Step 3 — generate showcase templates / demo layouts / demo groups |
 | `scripts/thumb.mjs` | Step 5 — SVG wireframe kinds to start from |
 | `scripts/validate-schema.mjs` | Step 6 — file mode + `--url` mode (rendered schema + showcase markers) |
-| `assets/theme-settings-loader.ts` · `assets/theme-settings.ts` | Step 4 — loader (main bundle) + component (lazy chunk) |
+| `packages/demo-kit/docs/theme-settings.md` (monorepo root) | Step 4 — the shared component: install, behaviour, conventions, debugging |
 | `assets/static-button.liquid` | Step 4 — static button + critical CSS inside the element |
 | `assets/demo-heading/` | Step 3 — marker section copied into themes that have none |

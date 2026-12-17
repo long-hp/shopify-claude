@@ -1,7 +1,8 @@
 # `<xo-theme-settings>` schema reference
 
 The schema is JSON in the `xo-schema` attribute (parsed with `objectParse`: safe, no code execution; relaxed JSON
-like single quotes is tolerated but write strict JSON). Source of truth: `assets/theme-settings.ts` (`validate()`).
+like single quotes is tolerated but write strict JSON). Source of truth: `validate()` in
+`packages/demo-kit/src/theme-settings/schema.ts` (monorepo root, `@xo/demo-kit`).
 Schema text is data only: every label goes through `textContent` / `setAttribute`, so the schema can never inject
 HTML. Custom HTML (the inline button) comes from a `<template>` the theme writes, see §5.
 
@@ -19,7 +20,7 @@ HTML. Custom HTML (the inline button) comes from a `<template>` the theme writes
 
 ```json
 {
-  "title": "Customize",                         // drawer title (default "Customize the theme")
+  "title": "Customize",                         // drawer title (default "Customize theme")
   "button": { "label": "Customize", "position": "bottom-right" },
   "drawer": { "overlay": false, "lockScroll": false },
   "footer": { "reset": "Reset", "apply": "Apply" },

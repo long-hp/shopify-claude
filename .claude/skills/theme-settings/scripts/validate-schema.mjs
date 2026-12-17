@@ -11,7 +11,7 @@
  *        Use this when the snippet has Liquid control flow ({% if %}) the raw-file mode cannot parse, and to
  *        catch empty "page" values from missing pages.)
  *
- * Structure rules mirror validate() in assets/theme-settings.ts ( section-swap: "page" + optional options / pick;
+ * Structure rules mirror validate() in packages/demo-kit/src/theme-settings/schema.ts ( @xo/demo-kit ) ( section-swap: "page" + optional options / pick;
  * inline shapes ). With --theme, also checks:
  *   - the theme has showcase markers for section-swap: page templates with "heading_*" section keys
  *     ( page.*.json under src/pages or templates ) and / or a layout with .xo-demo-hf__heading;

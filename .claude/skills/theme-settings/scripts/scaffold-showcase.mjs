@@ -24,7 +24,7 @@
  *                                                            look; the --drop group call removed)
  *     src/pages/demo/page.<area>.all.json                   (layout theme.<area>, one empty main-page section;
  *                                                            built as templates/page.<area>.json — ".all" is stripped)
- *   Needs the demo-files copy plugin in vite.config.js (references/showcase-pages.md §4).
+ *   Needs vite-xotiny >= 0.0.47, which copies them to shopify/ (references/showcase-pages.md §4).
  *
  * Common: --root <theme root> (default cwd) · --force (overwrite) · --dry (print, write nothing)
  */
@@ -204,7 +204,12 @@ ${z.replace(/^/gm, '  ')}
 
   const page = { layout: `theme.${area}`, sections: { main: { type: 'main-page', settings: {} } }, order: ['main'] };
   save(p('src', 'pages', 'demo', `page.${area}.all.json`), JSON.stringify(page, null, 2) + '\n');
-  if (!/src\/pages\/demo/.test(read(p('vite.config.js')))) notes.push('! vite.config.js has no demo-files copy plugin — add it (references/showcase-pages.md §4) or the layout / groups never reach shopify/.');
+  // Demo layouts / groups reach shopify/ through vite-xotiny itself (>= 0.0.47) or, on older versions, a local
+  // demoFiles() plugin in vite.config.js. Match its glob, not the bare folder name (which comments mention too).
+  const viteXotiny = (read(p('package.json')).match(/"@xotiny-private\/vite-xotiny"\s*:\s*"[^\d"]*(\d+)\.(\d+)\.(\d+)/) || []).slice(1).map(Number);
+  const builtInDemoFiles = viteXotiny.length === 3 && (viteXotiny[0] > 0 || viteXotiny[1] > 0 || viteXotiny[2] >= 47);
+  if (!builtInDemoFiles && !/src\/pages\/demo\/\*\*/.test(read(p('vite.config.js'))))
+    notes.push('! nothing copies the demo layout / groups to shopify/ — upgrade @xotiny-private/vite-xotiny to >= 0.0.47 (references/showcase-pages.md §4).');
   notes.push(`Store (every demo store): create a page (handle e.g. "${area}"), publish it, assign template "page.${area}" (built from page.${area}.all.json; shows as "${area}" in the template picker). Marker values: ${groups.map((g) => slug(`${g.label} ${area}`)).join(', ')}`);
 }
 

@@ -14,7 +14,7 @@ It reports: runtime + existing install (and its guard) · swappable families (se
 `layout` looks, popups, announcement bar) · the first section of every home preset (the inline hero target, with a
 warning when keys differ per preset) · live groups per preset (what an `index` target would have to count) · global
 controls (radius class target, color / font variables, setting ids) · existing showcase pages, demo layouts, demo
-groups and the copy plugin · preset demo stores (`demo-live/stores.json`, `package.json` `theme:serve*`) for link
+groups and the demo-files copy · preset demo stores (`demo-live/stores.json`, `package.json` `theme:serve*`) for link
 cards. Use the greps below to dig into anything it flags, or when the theme doesn't follow the XO layout.
 
 ## 1. Runtime prerequisites
@@ -22,17 +22,19 @@ cards. Use the greps below to dig into anything it flags, or when the theme does
 ```bash
 grep -n "xo-critical\|xo-webcomponents\|main.ts\|vite-tag\|</body>" src/layout/theme.liquid
 grep -rn "xo-webcomponents" src/snippets --include=*.liquid -l | head   # scripts may be loaded from a snippet (e.g. 'scripts')
-sed -n 1,40p src/main.ts                      # Vite entry: the LOADER is imported here (import "./theme-settings-loader";)
-ls src/theme-settings*.ts 2>/dev/null          # already installed?
-grep -rn "import.meta.glob" src/utils src/main.ts | head   # folders auto-imported eagerly — the component must NOT live there
+ls ../../packages/demo-kit/src/theme-settings   # the shared package holding the component
+grep -n '"@xo/demo-kit"' package.json           # dependency declared (workspace:*)
+grep -rn "initThemeSettings" src | head         # already installed? (entry: src/pages/demo/*.script-global.ts)
+find src -name 'theme-settings.ts'              # a local copy of the component → move to the package (SKILL.md step 4.1)
+grep -rn "script-global" src/utils src/main.ts | head   # the entry is auto-imported by import-pages-global.ts
 ```
 
 Need: `xo-critical` (provides `@xo/utils` / `window.XotinyUtils`) and `xo-webcomponents` JS **and** CSS (xo-modal,
 xo-collapse, and xo-popover for inline fields). If the JS bundle isn't loaded on the storefront, stop and tell the
 user — the panel cannot open.
 
-Check decorators are enabled for TS (`experimentalDecorators` in `tsconfig.json`) — the component uses
-`@customElements`. Other theme `.ts` files using `@customElements` (e.g. in `src/scripts/`) are enough evidence.
+The theme needs `src/utils/import-pages-global.ts` (copy it from an installed theme if missing) to pick up the loader.
+The component is compiled with the package's own `tsconfig.json` — nothing else on the TS side.
 
 ## 2. Sections that can be swapped → showcase pages
 
