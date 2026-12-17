@@ -3,7 +3,7 @@
 Keep the schema in one snippet so the layout stays clean. Follow the theme's snippet conventions (folder-per-snippet
 in this theme family — consult the `snippet` skill for the exact shape and the `{% comment %}` header).
 
-## Snippet (e.g. `src/snippets/xo-theme-settings/xo-theme-settings.liquid`)
+## Snippet (`src/pages/demo/snippets/xo-theme-settings/xo-theme-settings.liquid`)
 
 ```liquid
 {%- comment -%}
@@ -65,12 +65,19 @@ keeps the attribute on one line. SVG data URIs are already percent-encoded by `s
 Pick the guard agreed in the interview:
 
 ```liquid
+{%- comment -%}xo:demo-start{%- endcomment -%}
 {%- unless request.design_mode -%}
   {%- if settings.theme_settings_enable -%}        {%- comment -%} option A: theme setting (recommended) {%- endcomment -%}
     {% render 'xo-theme-settings' %}
   {%- endif -%}
 {%- endunless -%}
+{%- comment -%}xo:demo-end{%- endcomment -%}
 ```
+
+Keep the two marker comments exactly as written, around the whole block: the Theme Store submission build
+(`BUILD_SUBMISSION`, server pipeline) cuts everything between them. The published vite-xotiny package does not, so a
+plain local `pnpm build` keeps the panel — check `shopify/layout/theme.liquid` for `xo-theme-settings` before
+submitting a package.
 
 - Option B — only on a given store: `{%- if shop.permanent_domain == 'my-demo.myshopify.com' -%}`.
 - Option C — always (still keep `unless request.design_mode`).
@@ -82,5 +89,6 @@ If the header / footer showcase uses its own demo layout (`layout/theme.header-f
 `theme-audit.md` §2), don't render the panel there — the showcase page is a source, not a place to customize.
 
 The element must come after the `xo-critical` / `xo-webcomponents` scripts are referenced (they are in `<head>` in
-this theme), and the loader must be in the bundle: `src/theme-settings-loader.ts` imported from `src/main.ts`
-(`import "./theme-settings-loader";`); `src/theme-settings.ts` sits next to it (lazy chunk, not imported statically).
+this theme), and the loader must be in the bundle: `src/pages/demo/theme-settings-loader.script-global.ts`
+calling `initThemeSettings()` from `@xo/demo-kit` (auto-imported by `src/utils/import-pages-global.ts`); the component is
+a lazy chunk inside that package (SKILL.md step 4.1).

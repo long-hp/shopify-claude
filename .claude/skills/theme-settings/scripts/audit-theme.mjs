@@ -58,20 +58,32 @@ const report = { root: ROOT, runtime: {}, install: {}, families: [], groups: {},
 
 // 1. Runtime + existing install
 const layout = read(p('src', 'layout', 'theme.liquid'));
-const main = read(p('src', 'main.ts'));
+// The component is the shared @xo/demo-kit package, loaded by a *.script-global.ts under src/pages (auto-imported) that
+// calls initThemeSettings(). Themes installed earlier may still carry their own copy of it (under src/).
+const tsFiles = walk(p('src'), (f) => f.endsWith('.ts'));
+const copied = tsFiles.find((f) => /[\\/]theme-settings\.ts$/.test(f));
+const demoKit = tsFiles.find((f) => /from ['"]@xo\/demo-kit['"]/.test(read(f)) && /initThemeSettings/.test(read(f)));
+const entry = demoKit || tsFiles.find((f) => /theme-settings-loader(\.script-global)?\.ts$/.test(f));
+const entryLoaded = !!entry && (/\.script-global\.ts$/.test(entry) || entry === p('src', 'main.ts') || /theme-settings-loader/.test(read(p('src', 'main.ts'))));
 report.runtime = {
   layout: !!layout,
   webcomponents: /xo-webcomponents/.test(layout) || walk(p('src', 'snippets'), (f) => f.endsWith('.liquid')).some((f) => /xo-webcomponents/.test(read(f))),
   critical: /xo-critical/.test(layout),
-  loaderImported: /theme-settings-loader/.test(main),
+  loaderImported: entryLoaded,
 };
 report.install = {
-  component: existsSync(p('src', 'theme-settings.ts')),
-  loader: existsSync(p('src', 'theme-settings-loader.ts')),
-  snippet: walk(p('src', 'snippets'), (f) => /xo-theme-settings\.liquid$/.test(f)).map(rel)[0] || null,
+  component: demoKit ? '@xo/demo-kit' : copied ? rel(copied) : null,
+  loader: entry ? rel(entry) : null,
+  snippet: [p('src', 'snippets'), p('src', 'pages')].flatMap((d) => walk(d, (f) => /xo-theme-settings\.liquid$/.test(f))).map(rel)[0] || null,
   renderedFromLayout: /render 'xo-theme-settings'/.test(layout),
   guard: /theme_settings_enable/.test(layout) ? 'theme setting' : /permanent_domain/.test(layout) ? 'store domain' : /render 'xo-theme-settings'/.test(layout) ? 'always (outside editor)' : null,
 };
+if (report.install.renderedFromLayout && !/xo:demo-start/.test(layout))
+  report.warnings.push('The panel render in theme.liquid is not wrapped in xo:demo-start / xo:demo-end — it would stay in a Theme Store submission (liquid-hook.md).');
+if (copied)
+  report.warnings.push(`${rel(copied)} is a local copy of the component${demoKit ? ' next to the @xo/demo-kit entry (unused?)' : ''} — move the theme to the shared @xo/demo-kit package (SKILL.md step 4.1).`);
+if (demoKit && !/"@xo\/demo-kit"\s*:/.test(read(p('package.json'))))
+  report.warnings.push('@xo/demo-kit is imported but missing from package.json dependencies.');
 if (!report.runtime.webcomponents) report.warnings.push('xo-webcomponents not referenced from layout/snippets — the panel cannot open.');
 
 // 2. Section families: names sharing a first token, plus the looks of one-section-many-layouts (header/footer)
@@ -145,9 +157,13 @@ report.showcase.layouts = walk(pagesDir, (x) => /theme\.[\w-]+\.liquid$/.test(x)
   groups: [...read(f).matchAll(/sections '(demo-[\w-]+-group)'/g)].map((m) => m[1]),
 }));
 report.showcase.demoGroups = walk(pagesDir, (x) => /demo-[\w-]+-group\.json$/.test(x)).map(rel);
-report.showcase.copyPlugin = /src\/pages\/demo/.test(read(p('vite.config.js')));
-if (report.showcase.demoGroups.length && !report.showcase.copyPlugin)
-  report.warnings.push('Demo groups / layouts exist but vite.config.js has no demo-files copy plugin — they never reach shopify/.');
+// Demo layouts / groups reach shopify/ through vite-xotiny itself (>= 0.0.47) or, on older versions, a local
+// demoFiles() plugin in vite.config.js. Match its glob, not the bare folder name (which comments mention too).
+const viteXotiny = (read(p('package.json')).match(/"@xotiny-private\/vite-xotiny"\s*:\s*"[^\d"]*(\d+)\.(\d+)\.(\d+)/) || []).slice(1).map(Number);
+const builtInDemoFiles = viteXotiny.length === 3 && (viteXotiny[0] > 0 || viteXotiny[1] > 0 || viteXotiny[2] >= 47);
+report.showcase.demoFilesCopy = builtInDemoFiles ? 'built into vite-xotiny' : /src\/pages\/demo\/\*\*/.test(read(p('vite.config.js'))) ? 'local plugin in vite.config.js' : null;
+if (!report.showcase.demoFilesCopy)
+  report.warnings.push('Nothing copies demo layouts / groups from src/pages/demo/ to shopify/ — upgrade @xotiny-private/vite-xotiny to >= 0.0.47 (showcase-pages.md §4).');
 
 // 7. Preset demo stores (link cards)
 const stores = json(p('demo-live', 'stores.json'))?.presets || [];
@@ -166,7 +182,7 @@ const out = [];
 const yes = (b) => (b ? 'yes' : 'no');
 out.push(`Theme: ${ROOT}`);
 out.push(`Runtime: webcomponents ${yes(report.runtime.webcomponents)} · critical ${yes(report.runtime.critical)} · loader imported ${yes(report.runtime.loaderImported)}`);
-out.push(`Install: component ${yes(report.install.component)} · snippet ${report.install.snippet || 'no'} · layout render ${yes(report.install.renderedFromLayout)}${report.install.guard ? ` (guard: ${report.install.guard})` : ''}`);
+out.push(`Install: component ${report.install.component || 'no'} · entry ${report.install.loader || 'no'} · snippet ${report.install.snippet || 'no'} · layout render ${yes(report.install.renderedFromLayout)}${report.install.guard ? ` (guard: ${report.install.guard})` : ''}`);
 out.push('\nSwappable families (candidates):');
 for (const f of report.families) out.push(`  - ${f.family.padEnd(13)} ${f.sections.join(', ')}   [${f.kind}]`);
 out.push('\nHome presets (first section → inline hero target):');
@@ -179,7 +195,7 @@ out.push('\nShowcase pages / demo layouts already in the theme:');
 for (const t of report.showcase.templates) out.push(`  - ${t.file}${t.layout ? ` (layout ${t.layout})` : ''}${t.markers.length ? ` markers: ${t.markers.join(', ')}` : ''}`);
 for (const l of report.showcase.layouts) out.push(`  - ${l.file}: ${l.markers} markers, groups ${l.groups.join(', ') || '—'}`);
 if (!report.showcase.templates.length && !report.showcase.layouts.length) out.push('  (none)');
-out.push(`  demo-files copy plugin in vite.config.js: ${yes(report.showcase.copyPlugin)}`);
+out.push(`  demo-files copy: ${report.showcase.demoFilesCopy || 'no'}`);
 out.push('\nPreset demo stores (link cards):');
 for (const s of report.stores) out.push(`  - ${s.preset}${s.label ? ` ${s.label}` : ''}: https://${s.store}`);
 if (!report.stores.length) out.push('  (none found — ask for the URLs)');

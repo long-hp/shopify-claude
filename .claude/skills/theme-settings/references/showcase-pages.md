@@ -2,13 +2,13 @@
 
 A `section-swap` field lists whatever markers its showcase page renders, so the page is the real deliverable: each
 variant renders there with its saved settings, and the panel cuts it out. This file covers generating those pages
-with `scripts/scaffold-showcase.mjs`, the two page shapes, the copy plugin, and what the user must do in the store.
+with `scripts/scaffold-showcase.mjs`, the two page shapes, how demo files reach `shopify/`, and what the user must do in the store.
 
 ## Contents
 1. Two page shapes
 2. Generate with the script
 3. After generating: content, look, verification
-4. The demo-files copy plugin
+4. Copying demo files to `shopify/`
 5. Store checklist
 6. Areas beyond hero / header / footer
 
@@ -67,21 +67,17 @@ the demo pages keep the same head, scripts and settings.
 - **Verify**: open the page on the dev store, check every marker is followed by its section, then
   `node scripts/validate-schema.mjs --url <store>/` — it fetches each field's page and lists the markers it found.
 
-## 4. The demo-files copy plugin
+## 4. Copying demo files to `shopify/`
 
-`vite-xotiny` copies layouts only from `src/layout/` and groups only from `src/groups/`, so demo files under
-`src/pages/demo/` need a small plugin in `vite.config.js` (the audit reports whether it exists). Shape used by Folio:
+`@xotiny-private/vite-xotiny` >= 0.0.47 does this itself, with nothing to add to `vite.config.js`:
+`src/pages/demo/**/theme.*.liquid` → `shopify/layout/`, `src/pages/demo/**/*-group.json` → `shopify/sections/`. A file
+inside a `preset-N/` folder is copied only when `PRESET` is that preset. Page templates (`page.*.json`) go through the
+normal pages pipeline.
 
-```js
-function demoFiles() {
-  const patterns = ["src/pages/demo/**/theme.*.liquid", "src/pages/demo/**/*-group.json"];
-  // copy layouts → shopify/layout/, groups → shopify/sections/; on build apply the same vite-tag → asset_url rewrite
-  // vite-xotiny applies to src/layout/*.liquid; watch the same globs in configureServer.
-}
-```
-
-Copy Folio's implementation (`vite.config.js`, `demoFiles()`) rather than re-deriving it; page templates
-(`page.*.json`) under `src/pages/` are already picked up by the normal pages pipeline.
+The audit prints which copy the theme has (`demo-files copy: …`). When it is `no`, or a local `demoFiles()` plugin:
+bump the version in the theme's `package.json` (tell the user — it changes the theme's build), run `pnpm install` at
+the repo root, remove the local `demoFiles()` plugin if there is one, and run a build to check the result. Don't write
+a new copy plugin.
 
 ## 5. Store checklist
 
